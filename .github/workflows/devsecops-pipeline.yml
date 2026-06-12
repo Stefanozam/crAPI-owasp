@@ -1,0 +1,63 @@
+name: DevSecOps - OWASP API Top 10
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+
+  # ── ETAPA 1: Análisis estático de código (SAST) ──
+  sast-semgrep:
+    name: SAST con Semgrep
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v3
+
+      - name: Ejecutar Semgrep
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: >-
+            p/owasp-top-ten
+            p/jwt
+            p/secrets
+
+  # ── ETAPA 2: Análisis de dependencias (SCA) ──
+  sca-dependency-check:
+    name: SCA con OWASP Dependency Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v3
+
+      - name: OWASP Dependency Check
+        uses: dependency-check/Dependency-Check_Action@main
+        with:
+          project: 'crAPI-DevSecOps'
+          path: '.'
+          format: 'HTML'
+          out: 'reports'
+
+      - name: Subir reporte
+        uses: actions/upload-artifact@v3
+        with:
+          name: reporte-dependency-check
+          path: reports/
+
+  # ── ETAPA 3: Escaneo de imagen Docker ──
+  docker-scan:
+    name: Escaneo de imagen con Trivy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v3
+
+      - name: Escanear imagen crAPI
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'crapi/crapi-community:latest'
+          format: 'table'
+          exit-code: '0'
+          severity: 'CRITICAL,HIGH'
